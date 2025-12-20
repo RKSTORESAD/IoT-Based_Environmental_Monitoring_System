@@ -603,7 +603,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-    import { getDatabase, ref, onValue, update, query, orderByChild, limitToLast } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+    import { getDatabase, ref, onValue, query, orderByChild, limitToLast } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
     import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
 
     /* ========== CONFIGURATION ========== */
@@ -643,9 +643,11 @@
 
     onAuthStateChanged(auth, user => {
       if (user) {
+        console.log('Firebase authenticated successfully');
         attachListeners();
         startConnectionMonitoring();
       } else {
+        console.log('Firebase authentication failed');
         updateConnectionStatus(false);
       }
     });
@@ -692,6 +694,7 @@
         if (lastDataTime) {
           const timeSinceLastData = Date.now() - lastDataTime;
           if (timeSinceLastData > CONNECTION_TIMEOUT) {
+            console.log('Connection timeout - no data received');
             updateConnectionStatus(false);
           }
         }
@@ -706,11 +709,13 @@
         
         if (data && data.u) {
           // Valid data received
+          console.log('Data received:', data);
           lastDataTime = Date.now();
           updateConnectionStatus(true);
           updateUI(data);
         } else {
           // No valid data
+          console.log('No valid data in snapshot');
           updateConnectionStatus(false);
         }
       }, error => {
@@ -725,18 +730,28 @@
     function updateUI(data) {
       // Temperature
       const temp = data.t;
-      el('tempValue').textContent = temp !== undefined ? temp.toFixed(1) : '--';
-      updateStatus('temp', temp, 30);
+      if (temp !== undefined && temp !== null && !isNaN(temp)) {
+        el('tempValue').textContent = temp.toFixed(1);
+        updateStatus('temp', temp, 30);
+      } else {
+        el('tempValue').textContent = '--';
+        setStatus('temp', 'Waiting...', 'normal');
+      }
 
       // Humidity
       const hum = data.h;
-      el('humValue').textContent = hum !== undefined ? hum.toFixed(1) : '--';
-      updateStatus('hum', hum, 70);
+      if (hum !== undefined && hum !== null && !isNaN(hum)) {
+        el('humValue').textContent = hum.toFixed(1);
+        updateStatus('hum', hum, 70);
+      } else {
+        el('humValue').textContent = '--';
+        setStatus('hum', 'Waiting...', 'normal');
+      }
 
       // PM2.5
       const pm25 = data.p;
-      el('pm25Value').textContent = pm25 !== undefined ? pm25.toFixed(1) : '--';
-      if (pm25 !== undefined) {
+      if (pm25 !== undefined && pm25 !== null && !isNaN(pm25)) {
+        el('pm25Value').textContent = pm25.toFixed(1);
         if (pm25 <= 12) {
           setStatus('pm25', 'Good', 'normal');
         } else if (pm25 <= 35) {
@@ -744,12 +759,15 @@
         } else {
           setStatus('pm25', 'Poor', 'danger');
         }
+      } else {
+        el('pm25Value').textContent = '--';
+        setStatus('pm25', 'Waiting...', 'normal');
       }
 
       // CO2
       const co2 = data.c;
-      el('co2Value').textContent = co2 !== undefined ? co2.toFixed(0) : '--';
-      if (co2 !== undefined) {
+      if (co2 !== undefined && co2 !== null && !isNaN(co2)) {
+        el('co2Value').textContent = co2.toFixed(0);
         if (co2 < 400) {
           setStatus('co2', 'Low', 'normal');
         } else if (co2 < 1000) {
@@ -759,12 +777,15 @@
         } else {
           setStatus('co2', 'High', 'danger');
         }
+      } else {
+        el('co2Value').textContent = '--';
+        setStatus('co2', 'Waiting...', 'normal');
       }
 
       // Noise
       const noise = data.n;
-      el('noiseValue').textContent = noise !== undefined ? noise.toFixed(1) : '--';
-      if (noise !== undefined) {
+      if (noise !== undefined && noise !== null && !isNaN(noise)) {
+        el('noiseValue').textContent = noise.toFixed(1);
         if (noise < 50) {
           setStatus('noise', 'Quiet', 'normal');
         } else if (noise < 70) {
@@ -772,12 +793,15 @@
         } else {
           setStatus('noise', 'Loud', 'danger');
         }
+      } else {
+        el('noiseValue').textContent = '--';
+        setStatus('noise', 'Waiting...', 'normal');
       }
 
       // Dust (GP2Y1010AU0F sensor)
       const dust = data.d;
-      el('dustValue').textContent = dust !== undefined ? dust.toFixed(1) : '--';
-      if (dust !== undefined) {
+      if (dust !== undefined && dust !== null && !isNaN(dust)) {
+        el('dustValue').textContent = dust.toFixed(1);
         if (dust <= 35) {
           setStatus('dust', 'Good', 'normal');
         } else if (dust <= 75) {
@@ -785,15 +809,26 @@
         } else {
           setStatus('dust', 'Poor', 'danger');
         }
+      } else {
+        el('dustValue').textContent = '--';
+        setStatus('dust', 'Waiting...', 'normal');
       }
 
-      // Last update time - FIXED to show proper timestamp
+      // Relay Status
+      const relay = data.r;
+      if (relay !== undefined && relay !== null) {
+        el('relayValue').textContent = relay ? 'ON' : 'OFF';
+        setStatus('relay', relay ? 'Active' : 'Standby', relay ? 'warning' : 'normal');
+      } else {
+        el('relayValue').textContent = '--';
+        setStatus('relay', 'Standby', 'normal');
+      }
+
+      // Last update time
       if (data.u) {
-        // Check if timestamp is in milliseconds or seconds
         const timestamp = data.u > 10000000000 ? data.u : data.u * 1000;
         const date = new Date(timestamp);
         
-        // Check if date is valid
         if (!isNaN(date.getTime()) && date.getFullYear() > 2020) {
           el('lastUpdate').textContent = `Last update: ${date.toLocaleString()}`;
         } else {
@@ -805,7 +840,7 @@
     }
 
     function updateStatus(metric, value, threshold) {
-      if (value === undefined) return;
+      if (value === undefined || value === null || isNaN(value)) return;
       
       if (value > threshold) {
         setStatus(metric, 'High', 'danger');
@@ -818,8 +853,10 @@
 
     function setStatus(metric, text, type) {
       const statusEl = el(`${metric}Status`);
-      statusEl.textContent = text;
-      statusEl.className = `metric-status status-${type}`;
+      if (statusEl) {
+        statusEl.textContent = text;
+        statusEl.className = `metric-status status-${type}`;
+      }
     }
 
     function showAlert(message, type = 'success') {
@@ -844,7 +881,10 @@
         onValue(historyQuery, snapshot => {
           const data = [];
           snapshot.forEach(child => {
-            data.push(child.val());
+            const val = child.val();
+            if (val && val.ts) {
+              data.push(val);
+            }
           });
 
           if (data.length === 0) {
@@ -856,9 +896,9 @@
             const ts = d.ts > 10000000000 ? d.ts : d.ts * 1000;
             return new Date(ts).toLocaleTimeString();
           });
-          const temp = data.map(d => d.t || 0);
-          const hum = data.map(d => d.h || 0);
-          const pm = data.map(d => d.p || 0);
+          const temp = data.map(d => (d.t !== undefined && !isNaN(d.t)) ? d.t : 0);
+          const hum = data.map(d => (d.h !== undefined && !isNaN(d.h)) ? d.h : 0);
+          const pm = data.map(d => (d.p !== undefined && !isNaN(d.p)) ? d.p : 0);
 
           if (historyChart) historyChart.destroy();
 
@@ -915,9 +955,12 @@
       }
     }
 
-    // Event listeners (simplified for this version)
+    // Event listeners
     el('modeSelect').addEventListener('change', async e => {
       showAlert(`Switched to ${e.target.value} mode`);
+      const isManual = e.target.value === 'manual';
+      el('relayOnBtn').disabled = !isManual;
+      el('relayOffBtn').disabled = !isManual;
     });
 
     el('relayOnBtn').addEventListener('click', async () => {
