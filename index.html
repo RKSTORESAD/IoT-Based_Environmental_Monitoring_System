@@ -503,6 +503,18 @@
 
       <div class="metric-card">
         <div class="metric-header">
+          <span class="metric-title">Dust Concentration</span>
+          <div class="metric-icon">🌪️</div>
+        </div>
+        <div>
+          <span class="metric-value" id="dustValue">--</span>
+          <span class="metric-unit">µg/m³</span>
+        </div>
+        <span class="metric-status status-normal" id="dustStatus">Waiting...</span>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-header">
           <span class="metric-title">Relay Status</span>
           <div class="metric-icon">⚡</div>
         </div>
@@ -649,7 +661,29 @@
         statusText.textContent = 'Connected ✓';
       } else {
         statusText.textContent = 'Not Connected';
+        // Reset all values to -- when disconnected
+        resetAllValues();
       }
+    }
+
+    function resetAllValues() {
+      el('tempValue').textContent = '--';
+      el('humValue').textContent = '--';
+      el('pm25Value').textContent = '--';
+      el('co2Value').textContent = '--';
+      el('noiseValue').textContent = '--';
+      el('dustValue').textContent = '--';
+      el('relayValue').textContent = '--';
+      
+      setStatus('temp', 'Waiting...', 'normal');
+      setStatus('hum', 'Waiting...', 'normal');
+      setStatus('pm25', 'Waiting...', 'normal');
+      setStatus('co2', 'Waiting...', 'normal');
+      setStatus('noise', 'Waiting...', 'normal');
+      setStatus('dust', 'Waiting...', 'normal');
+      setStatus('relay', 'Standby', 'normal');
+      
+      el('lastUpdate').textContent = 'Last update: Waiting for data...';
     }
 
     function startConnectionMonitoring() {
@@ -737,6 +771,19 @@
           setStatus('noise', 'Moderate', 'warning');
         } else {
           setStatus('noise', 'Loud', 'danger');
+        }
+      }
+
+      // Dust (GP2Y1010AU0F sensor)
+      const dust = data.d;
+      el('dustValue').textContent = dust !== undefined ? dust.toFixed(1) : '--';
+      if (dust !== undefined) {
+        if (dust <= 35) {
+          setStatus('dust', 'Good', 'normal');
+        } else if (dust <= 75) {
+          setStatus('dust', 'Moderate', 'warning');
+        } else {
+          setStatus('dust', 'Poor', 'danger');
         }
       }
 
